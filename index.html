@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Sistema de Facturación y Asistencia</title>
+
+<!-- SweetAlert2 -->
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<!-- QR Scanner -->
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<style>
+body {
+    font-family: Arial;
+    margin: 20px;
+    background: #f4f4f4;
+}
+
+h2 {
+    background: #333;
+    color: white;
+    padding: 10px;
+}
+
+input, button {
+    padding: 8px;
+    margin: 5px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+th, td {
+    border: 1px solid #ccc;
+    padding: 8px;
+}
+
+button {
+    cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<h2>📌 Registro de Clientes</h2>
+
+<input type="text" id="nombre" placeholder="Nombre">
+<input type="text" id="dni" placeholder="DNI">
+<button onclick="guardarCliente()">Guardar</button>
+
+<table id="tablaClientes">
+<thead>
+<tr>
+<th>Nombre</th>
+<th>DNI</th>
+<th>Acciones</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<h2>🧾 Factura / Boleta</h2>
+
+<input type="text" id="clienteFactura" placeholder="Cliente">
+<input type="number" id="monto" placeholder="Monto">
+<button onclick="generarDocumento()">Generar</button>
+
+<div id="resultado"></div>
+
+<h2>📅 Asistencia con QR</h2>
+
+<button onclick="iniciarQR()">Escanear QR</button>
+<div id="reader" style="width:300px;"></div>
+
+<table id="tablaAsistencia">
+<thead>
+<tr>
+<th>Nombre</th>
+<th>Fecha</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<h2>💾 Backup</h2>
+<button onclick="exportarDatos()">Exportar Datos</button>
+
+<script>
+let clientes = JSON.parse(localStorage.getItem("clientes")) || [];
+let asistencia = JSON.parse(localStorage.getItem("asistencia")) || [];
+
+// ---------------- CLIENTES ----------------
+function guardarCliente() {
+    let nombre = document.getElementById("nombre").value;
+    let dni = document.getElementById("dni").value;
+
+    if (!nombre || !dni) {
+        Swal.fire("Error", "Completa los campos", "error");
+        return;
+    }
+
+    clientes.push({ nombre, dni });
+    localStorage.setItem("clientes", JSON.stringify(clientes));
+
+    Swal.fire("Guardado", "Cliente registrado", "success");
+    mostrarClientes();
+}
+
+function mostrarClientes() {
+    let tabla = document.querySelector("#tablaClientes tbody");
+    tabla.innerHTML = "";
+
+    clientes.forEach((c, i) => {
+        tabla.innerHTML += `
+        <tr>
+            <td>${c.nombre}</td>
+            <td>${c.dni}</td>
+            <td>
+                <button onclick="editar(${i})">Editar</button>
+                <button onclick="eliminar(${i})">Eliminar</button>
+            </td>
+        </tr>`;
+    });
+}
+
+function eliminar(i) {
+    clientes.splice(i, 1);
+    localStorage.setItem("clientes", JSON.stringify(clientes));
+    mostrarClientes();
+}
+
+function editar(i) {
+    let nuevo = prompt("Nuevo nombre:", clientes[i].nombre);
+    if (nuevo) {
+        clientes[i].nombre = nuevo;
+        localStorage.setItem("clientes", JSON.stringify(clientes));
+        mostrarClientes();
+    }
+}
+
+// ---------------- FACTURA ----------------
+function generarDocumento() {
+    let cliente = document.getElementById("clienteFactura").value;
+    let monto = document.getElementById("monto").value;
+
+    if (!cliente || !monto) {
+        Swal.fire("Error", "Completa datos", "error");
+        return;
+    }
+
+    document.getElementById("resultado").innerHTML = `
+        <h3>Factura</h3>
+        <p>Cliente: ${cliente}</p>
+        <p>Monto: S/ ${monto}</p>
+    `;
+}
+
+// ---------------- QR ----------------
+function iniciarQR() {
+    const html5QrCode = new Html5Qrcode("reader");
+
+    html5QrCode.start(
+        { facingMode: "environment" },
+        {
+            fps: 10,
+            qrbox: 250
+        },
+        qrCodeMessage => {
+            registrarAsistencia(qrCodeMessage);
+            html5QrCode.stop();
+        }
+    );
+}
+
+function registrarAsistencia(nombre) {
+    let fecha = new Date().toLocaleString();
+
+    asistencia.push({ nombre, fecha });
+    localStorage.setItem("asistencia", JSON.stringify(asistencia));
+
+    mostrarAsistencia();
+}
+
+function mostrarAsistencia() {
+    let tabla = document.querySelector("#tablaAsistencia tbody");
+    tabla.innerHTML = "";
+
+    asistencia.forEach(a => {
+        tabla.innerHTML += `
+        <tr>
+            <td>${a.nombre}</td>
+            <td>${a.fecha}</td>
+        </tr>`;
+    });
+}
+
+// ---------------- EXPORTAR ----------------
+function exportarDatos() {
+    let data = {
+        clientes,
+        asistencia
+    };
+
+    let blob = new Blob(
+        ["const backup = " + JSON.stringify(data)],
+        { type: "application/javascript" }
+    );
+
+    let a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "backup.js";
+    a.click();
+}
+
+// INIT
+mostrarClientes();
+mostrarAsistencia();
+</script>
+
+</body>
+</html>
